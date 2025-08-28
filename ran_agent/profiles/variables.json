@@ -1,0 +1,10 @@
+{
+  "state": {
+    "GCP_PROJECT_ID" : "<GCP_PROJECT_ID>",
+    "BQ_DATASET_ID" : "<BQ_DATASET_ID>",
+    "BQ_RAN_TABLE_ID" : "<BQ_RAN_TABLE_ID>",
+    "BQ_COUNTER_DESCRIPTIONS_TABLE_ID" : "<BQ_COUNTER_DESCRIPTIONS_TABLE_ID>",
+    "BQ_LOCATION" : "<BQ_LOCATION>"
+  },
+  "model_id" : "gemini-2.5-flash"
+}
