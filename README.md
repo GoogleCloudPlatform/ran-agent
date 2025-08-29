@@ -1,182 +1,215 @@
-# RAN Agent
+### RAN Agent: An Open-Source Multi-Agent System for Data Analysis
+
+The RAN Agent is a multi-agent system for advanced data analysis. This project demonstrates how to build and orchestrate specialized agents to handle different stages of a data pipeline, from data retrieval to advanced analytics and machine learning. The system is designed to interact with data sources like **BigQuery**, perform complex data manipulations, generate data visualizations, and execute machine learning tasks.
+
+-----
 
 ## Overview
 
-This project demonstrates a multi-agent system designed for sophisticated data analysis. It integrates several specialized agents to handle different aspects of the data pipeline, from data retrieval to advanced analytics and machine learning. The system is built to interact with BigQuery, perform complex data manipulations, generate data visualizations and execute machine learning tasks using BigQuery ML (BQML). The agent can generate text response as well as visuals, including plots and graphs for data analysis and exploration.
+The RAN Agent's core purpose is to provide sophisticated data analysis capabilities through a conversational interface. By leveraging a multi-agent architecture, it can break down complex data analysis requests into smaller, manageable tasks that are handled by specialized agents.  This design allows for more efficient and robust handling of diverse data-related queries.
 
+-----
 
 ## Agent Details
+
 The key features of the RAN Agent include:
 
 | Feature | Description |
 | --- | --- |
 | **Interaction Type:** | Conversational |
-| **Complexity:**  | Advanced |
-| **Agent Type:**  | Multi Agent |
-| **Components:**  | Tools, AgentTools, Session Memory, RAG |
-| **Vertical:**  | All (Applicable across industries needing advanced data analysis) |
+| **Complexity:** | Advanced |
+| **Agent Type:** | Multi-Agent |
+| **Components:** | Tools, AgentTools, Session Memory, RAG |
+| **Vertical:** | All (Applicable across industries needing advanced data analysis) |
 
+-----
 
-Technical Documentation : [go/ran-agent-technical-doc](http://goto.google.com/ran_agent_technical_doc)
-
-Starter Guide : [go/ran-agent-starter-guide](http://goto.google.com/ran-agent-starter-guide)
 ## Setup and Installation
+
+### Folder Structure
+
+```
+.
+├── deployment
+│   ├── deploy.py
+│   └── deploy_test.py
+├── docs
+│   ├── CODE_OF_CONDUCT.md
+│   └── CONTRIBUTING.md
+├── LICENSE
+├── pyptoject.toml
+├── ran_agent
+│   ├── agent.py
+│   ├── __init__.py
+│   ├── profiles
+│   │   └── variables.json
+│   ├── prompt.py
+│   ├── shared_libraries
+│   │   ├── constants.py
+│   │   └── types.py
+│   ├── sub_agents
+│   │   ├── anomaly_detection_agent
+│   │   │   ├── agent.py
+│   │   │   └── prompt.py
+│   │   ├── insights_agent
+│   │   │   ├── agent.py
+│   │   │   └── prompt.py
+│   │   ├── self_anomaly_detection_agent
+│   │   │   ├── agent.py
+│   │   │   └── prompt.py
+│   │   └── usecase_agent
+│   │       ├── agent.py
+│   │       └── prompt.py
+│   └── tools
+│       ├── bqml_training.py
+│       ├── bq_utils.py
+│       └── memory.py
+└── README.md
+```
 
 ### Prerequisites
 
-*   **Google Cloud Account:** You need a Google Cloud account with BigQuery enabled.
-*   **Poetry:** Install Poetry by following the instructions on the official Poetry website: [https://python-poetry.org/docs/](https://python-poetry.org/docs/)
+  * **Python 3.11+**
+  * **Google Cloud Project:** You need a Google Cloud account with the **Vertex AI API**, **BigQuery API**, and **Cloud Storage API** enabled.
+  * **Poetry:** A dependency management tool for Python. You can install it by following the instructions on the official Poetry website: [https://python-poetry.org/docs/](https://python-poetry.org/docs/).
+  * **Google Agent Development Kit (ADK) 1.0+**
 
+### Installation
 
-### Project Setup with Poetry
+1.  **Clone the Repository:**
 
-1.  **Navigate to RAN Agent TLP:**
+    Start by cloning the project repository to your local machine:
 
+    ```bash
+    git clone https://github.com/GoogleCloudPlatform/ran-agent.git
+    cd ran-agent
     ```
-    cs google3/experimental/cn_ai/agents/ran_agent/
-    ```
-2.  **Setup ADK env:** 
-    Navigate to `google3/third_party/py/google/adk/open_source_workspace/`
-    Install UV using this command `./uv_setup.sh`
-    Activate venv `source .venv/bin/activate`
 
 2.  **Install Dependencies with Poetry:**
+
+    This command reads the `pyproject.toml` file and installs all the necessary dependencies into a virtual environment managed by Poetry.
 
     ```bash
     poetry install
     ```
 
-    This command reads the `pyproject.toml` file and installs all the necessary dependencies into a virtual environment managed by Poetry.
-
-3.  **Activate the Poetry Shell:**
+    **Note for Linux users:** If you get an error related to `keyring` during the installation, you can disable it by running the following command:
 
     ```bash
-    poetry env activate
+    poetry config keyring.enabled false
     ```
 
-    This activates the virtual environment, allowing you to run commands within the project's environment. To make sure the environment is active, use for example
+3.  **Set up Environment Variables:**
 
-    ```bash
-    $> poetry env list
-    ```
-
-    If the above command did not activate the environment for you, you can also activate it through
-
-     ```bash
-    source $(poetry env info --path)/bin/activate
-    ```
-
-4.  **Set up Environment Variables:**
-    Rename the file ".env-example" to ".env"
-    Fill the below values:
+    Rename the file **`.env-example`** to **`.env`** and fill in the required values. This file will store your configuration settings.
 
     ```bash
     # Choose Model Backend: 0 -> ML Dev, 1 -> Vertex
     GOOGLE_GENAI_USE_VERTEXAI=1
 
-    # ML Dev backend config. Fill if using Ml Dev backend.
-    GOOGLE_API_KEY='YOUR_VALUE_HERE'
-
     # Vertex backend config
-    GOOGLE_CLOUD_PROJECT='YOUR_VALUE_HERE'
-    GOOGLE_CLOUD_LOCATION='YOUR_VALUE_HERE'
+    GOOGLE_CLOUD_PROJECT='YOUR_CLOUD_PROJECT_ID'
+    GOOGLE_CLOUD_LOCATION='us-central1'
+
+    # BigQuery config
+    BQ_PROJECT_ID='YOUR_BIGQUERY_PROJECT_ID'
+    BQ_DATASET_ID='YOUR_BIGQUERY_DATASET_ID'
+
+    # Code Interpreter extension name (optional)
+    CODE_INTERPRETER_EXTENSION_NAME=''
     ```
 
-    Follow the following steps to set up the remaining environment variables.
+      * **GOOGLE\_CLOUD\_PROJECT:** Your Google Cloud project ID.
+      * **GOOGLE\_CLOUD\_LOCATION:** The region where your Vertex AI resources are located.
+      * **BQ\_PROJECT\_ID:** The project ID for your BigQuery instance.
+      * **BQ\_DATASET\_ID:** The ID of the BigQuery dataset you wish to connect to.
+      * **CODE\_INTERPRETER\_EXTENSION\_NAME:** (Optional) The full resource name of a pre-existing Code Interpreter extension in Vertex AI.
 
-5.  **BigQuery Setup:**
-    Setup Bigquery in the GCP project where the agent is going to be deployed. 
-
-    *   First, set the BigQuery project ID in the `.env` file. This can be the same GCP Project you use for `GOOGLE_CLOUD_PROJECT`,
-        but you can use other BigQuery projects as well, as long as you have access permissions to that project.
-        If you have an existing BigQuery table you wish to connect, specify the `BQ_DATASET_ID` in the `.env` file as well.
-
-6.  **Other Environment Variables:**
-
-    *   `CODE_INTERPRETER_EXTENSION_NAME`: (Optional) The full resource name of
-        a pre-existing Code Interpreter extension in Vertex AI. If not provided,
-        a new extension will be created. (e.g.,
-        `projects/<YOUR_PROJECT_ID>/locations/<YOUR_LOCATION>/extensions/<YOUR_EXTENSION_ID>`).
-        Check the logs/terminal for the ID of the newly created Code Interpreter
-        Extension and provide the value in your environment variables to avoid
-        creating multiple extensions.
-
-    From the terminal:
+4.  **Authenticate your GCloud account:**
 
     ```bash
-    export CODE_INTERPRETER_EXTENSION_NAME='projects/<YOUR_PROJECT_ID>/locations/us-central1/extensions/<YOUR_EXTENSION_ID>'
+    gcloud auth application-default login
     ```
+
+5.  **Activate the Poetry Shell:**
+
+    This command activates the virtual environment, allowing you to run commands within the project's environment.
+
+    ```bash
+    poetry env activate
+    ```
+
+-----
 
 ## Running the Agent
 
-You can run the agent using the ADK command in your terminal.
-from the working directory:
+You can interact with the agent using the ADK command-line interface or a local web UI.
 
-1.  Run agent in CLI:
+### Using the ADK CLI
 
-    ```bash
-     adk run ran_agent
-    ```
+From the project's working directory, you can run the agent in your terminal:
 
-2.  Run agent with ADK Web UI:
-    ```bash
-     adk web
-    ```
-    Select the data_science from the dropdown
+```bash
+adk run ran_agent
+```
+
+### Using the ADK Web UI
+
+To use the web interface, run the following command:
+
+```bash
+adk web
+```
+
+This will start a local web server on your machine. Open the URL, and from the dropdown menu, select **ran\_agent** to start a conversational session with the agent.
+
+-----
 
 ## Deployment on Vertex AI Agent Engine
 
-To deploy the agent to Google Agent Engine, first follow
-[these steps](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/set-up)
-to set up your Google Cloud project for Agent Engine.
+This section explains how to deploy your agent to a production environment using Vertex AI Agent Engine.
 
-You also need to give BigQuery User, BigQuery Data Viewer, and Vertex AI User
-permissions to the Reasoning Engine Service Agent. Run the following commands to
-grant the required permissions:
+### 1\. Set up Permissions
+
+You must grant the necessary permissions to the Reasoning Engine Service Agent to allow it to access your BigQuery and Vertex AI resources. Run the following commands, replacing `GOOGLE_CLOUD_PROJECT` with your project ID and `GOOGLE_CLOUD_PROJECT_NUMBER` with your project number.
 
 ```bash
 export RE_SA="service-${GOOGLE_CLOUD_PROJECT_NUMBER}@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
 gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
     --member="serviceAccount:${RE_SA}" \
-    --condition=None \
     --role="roles/bigquery.user"
 gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
     --member="serviceAccount:${RE_SA}" \
-    --condition=None \
     --role="roles/bigquery.dataViewer"
 gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
     --member="serviceAccount:${RE_SA}" \
-    --condition=None \
     --role="roles/aiplatform.user"
 ```
 
-Next, you need to create a `.whl` file for your agent. From the `data-science`
-directory, run this command:
+### 2\. Build the Agent Package
+
+To deploy the agent, you first need to create a **`.whl`** file (a Python wheel package). From the project root directory, run the following command:
 
 ```bash
 poetry build --format=wheel --output=deployment
 ```
 
-This will create a file named `ran_agent-0.1-py3-none-any.whl` in the
-`deployment` directory.
+This will create a file named `ran_agent-0.1-py3-none-any.whl` in the `deployment` directory.
 
-Then run the below command. This will create a staging bucket in your GCP project and deploy the agent to Vertex AI Agent Engine:
+### 3\. Deploy the Agent
+
+Now, run the deployment script. This will create a staging bucket in your GCP project and deploy the agent to Vertex AI Agent Engine.
 
 ```bash
 cd deployment/
 python3 deploy.py --create
 ```
 
-When this command returns, if it succeeds it will print an AgentEngine resource
-name that looks something like this:
-```
-projects/************/locations/us-central1/reasoningEngines/7737333693403889664
-```
-The last sequence of digits is the AgentEngine resource ID.
+Upon successful deployment, the command will print the Agent Engine resource ID, which you will need for testing and management.
 
-Once you have successfully deployed your agent, you can interact with it
-using the `test_deployment.py` script in the `deployment` directory. Store the
-agent's resource ID in an environment variable and run the following command:
+### 4\. Test the Deployed Agent
+
+Once deployed, you can interact with your agent using the provided testing script. Store the agent's resource ID in an environment variable and run the following command:
 
 ```bash
 export RESOURCE_ID=...
@@ -184,55 +217,30 @@ export USER_ID=<any string>
 python test_deployment.py --resource_id=$RESOURCE_ID --user_id=$USER_ID
 ```
 
-The session will look something like this:
-```
-Found agent with resource ID: ...
-Created session for user ID: ...
-Type 'quit' to exit.
-Input: Hello. What data do you have?
-Response: I have access to the train and test tables inside the forecasting_sticker_sales dataset.
-...
-```
+This will initiate a conversational session with your deployed agent.
 
-Note that this is *not* a full-featured, production-ready CLI; it is just intended to
-show how to use the Agent Engine API to interact with a deployed agent.
+### 5\. Delete the Deployed Agent
 
-The main part of the `test_deployment.py` script is approximately this code:
+To delete the agent from Vertex AI, use the same deployment script with the delete command, providing the resource ID:
 
-```python
-from vertexai import agent_engines
-remote_agent = vertexai.agent_engines.get(RESOURCE_ID)
-session = remote_agent.create_session(user_id=USER_ID)
-while True:
-    user_input = input("Input: ")
-    if user_input == "quit":
-      break
-
-    for event in remote_agent.stream_query(
-        user_id=USER_ID,
-        session_id=session["id"],
-        message=user_input,
-    ):
-        parts = event["content"]["parts"]
-        for part in parts:
-            if "text" in part:
-                text_part = part["text"]
-                print(f"Response: {text_part}")
-```
-
-To delete the agent, run the following command (using the resource ID returned previously):
 ```bash
 python3 deployment/deploy.py --delete --resource_id=RESOURCE_ID
 ```
 
+-----
+
 ## Troubleshooting
 
-*   If you face `500 Internal Server Errors` when running the agent, simply re-run your last command.
-    That should fix the issue.
-*   If you encounter issues with the code interpreter, review the logs to
-    understand the errors. Make sure you're using base-64 encoding for
-    files/images if interacting directly with a code interpreter extension
-    instead of through the agent's helper functions.
-*   If you see errors in the SQL generated, try the following:
-    - including clear descriptions in your tables and columns help boost performance
-    - if your database is large, try setting up a RAG pipeline for schema linking by storing your table schema details in a vector store
+  * **Internal Server Errors (500):** If you encounter this error while running the agent, simply re-run your last command.
+  * **SQL Generation Issues:** For errors in generated SQL queries, consider including clear descriptions for your tables and columns. For large databases, setting up a **RAG (Retrieval-Augmented Generation)** pipeline for schema linking by storing your table schema details in a vector store can significantly improve performance.
+  * **Code Interpreter Issues:** Review the logs for specific errors. If you're interacting with a code interpreter extension directly, ensure you're using **base-64 encoding** for files and images.
+  * **Pydantic or Malformed Function Calls:** If the agent provides an invalid or malformed response, simply prompt it to "try again." The agent can often self-correct. Similarly, if it seems stuck, a simple prompt like "what's next?" can help.
+  * **"Wrong Tool" Errors:** If the agent attempts to use an incorrect tool, inform it by saying, "that's the wrong tool, try again," and it will usually correct its behavior.
+
+-----
+
+## Disclaimer
+
+This agent sample is provided for illustrative purposes only and is not intended for production use. It serves as a basic example and a foundational starting point for developing your own agents. The sample has not been rigorously tested, may contain bugs, and does not include features or optimizations typically required for a production environment (e.g., robust error handling, security measures, scalability, performance considerations, comprehensive logging, or advanced configuration options).
+
+Users are solely responsible for any further development, testing, security hardening, and deployment of agents based on this sample. We recommend a thorough review, testing, and the implementation of appropriate safeguards before using any derived agent in a live or critical system.
