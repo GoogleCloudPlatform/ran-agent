@@ -1,4 +1,4 @@
-### RAN Agent: An Open-Source Multi-Agent System for Data Analysis
+### RAN Agent: An Open-Source Multi-Agent System for Radio Access Networks
 
 The RAN Agent is a multi-agent system for advanced data analysis. This project demonstrates how to build and orchestrate specialized agents to handle different stages of a data pipeline, from data retrieval to advanced analytics and machine learning. The system is designed to interact with data sources like **BigQuery**, perform complex data manipulations, generate data visualizations, and execute machine learning tasks.
 
@@ -48,20 +48,16 @@ The key features of the RAN Agent include:
 │   │   ├── constants.py
 │   │   └── types.py
 │   ├── sub_agents
-│   │   ├── anomaly_detection_agent
-│   │   │   ├── agent.py
-│   │   │   └── prompt.py
 │   │   ├── insights_agent
 │   │   │   ├── agent.py
 │   │   │   └── prompt.py
-│   │   ├── self_anomaly_detection_agent
+│   │   ├── anomaly_detection_agent
 │   │   │   ├── agent.py
 │   │   │   └── prompt.py
 │   │   └── usecase_agent
 │   │       ├── agent.py
 │   │       └── prompt.py
 │   └── tools
-│       ├── bqml_training.py
 │       ├── bq_utils.py
 │       └── memory.py
 └── README.md
@@ -242,5 +238,7 @@ python3 deployment/deploy.py --delete --resource_id=RESOURCE_ID
 ## Disclaimer
 
 This agent sample is provided for illustrative purposes only and is not intended for production use. It serves as a basic example and a foundational starting point for developing your own agents. The sample has not been rigorously tested, may contain bugs, and does not include features or optimizations typically required for a production environment (e.g., robust error handling, security measures, scalability, performance considerations, comprehensive logging, or advanced configuration options).
+
+**Token Limitation and Feature Advisory:** This agent leverages the Gemini model for anomaly detection and, as such, is subject to the model's inherent **token limitations**, which may be encountered with large inputs (e.g., exceeding 1 million tokens). A more advanced and robust anomaly detection feature is planned for release soon.
 
 Users are solely responsible for any further development, testing, security hardening, and deployment of agents based on this sample. We recommend a thorough review, testing, and the implementation of appropriate safeguards before using any derived agent in a live or critical system.

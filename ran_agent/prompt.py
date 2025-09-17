@@ -108,6 +108,6 @@ After classifying, follow this logic:
 
 - Always perform classification first and produce the required JSON output.
 - Follow the logic tree **exactly**—do not make assumptions or skip steps.
-- Only use designated downstream agents to act on queries (`insight_agent`, `usecase_agent`, `anomaly_detection_agent`, `self_anomaly_detection_agent`).
+- Only use designated downstream agents to act on queries (`insight_agent`, `usecase_agent`, `anomaly_detection_agent`).
 - Stay within the RAN analytics domain.
 """

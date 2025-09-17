@@ -12,68 +12,42 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Agent for anomaly detection."""
+"""Agent definition for self anomaly detection."""
 
 from google.adk.agents import Agent
 from google.adk.tools import agent_tool
 from ran_agent.shared_libraries.types import agent_config
-from ran_agent.tools.bqml_training import check_if_model_exists
-from ran_agent.tools.bqml_training import create_bqml_arima_xreg_model
-from ran_agent.tools.bqml_training import detect_anomalies
-from ran_agent.tools.bqml_training import fetch_all_model_info
-from ran_agent.tools.bqml_training import get_model_info
+from ran_agent.tools.bq_utils import bigquery_query_data
 from ran_agent.tools.memory import _load_metadata
 from ran_agent.tools.memory import get_model_id
 from ran_agent.tools.memory import memorize
-from ran_agent.tools.memory import memorize_json
-
 from . import prompt
 
-from google.adk.tools.agent_tool import AgentTool
 
 AgentTool = agent_tool.AgentTool
-
-data_collection_agent = Agent(
+nl2sql_agent = Agent(
     model=get_model_id(),
-    name="data_collection_agent",
-    description="Collects data for model training and validation",
-    instruction=prompt.DATA_COLLECTION_AGENT_INSTR,
-    before_agent_callback=_load_metadata,
+    name="nl2sql_agent",
+    description="An nl2sql agent",
+    instruction=prompt.NL2SQL_AGENT_INSTR,
     generate_content_config=agent_config,
     tools=[
-        memorize_json,
+        bigquery_query_data,
     ],
 )
-
-model_training_agent = Agent(
-    model=get_model_id(),
-    name="model_training_agent",
-    description="handles queries only related to model training",
-    instruction=prompt.MODEL_TRAINING_AGENT_INSTR,
-    before_agent_callback=_load_metadata,
-    generate_content_config=agent_config,
-    tools=[
-        create_bqml_arima_xreg_model,
-    ],
-)
-
 
 anomaly_detection_agent = Agent(
     model=get_model_id(),
     name="anomaly_detection_agent",
-    description="handles queries related to anomaly detection",
-    instruction=prompt.ANOMALY_DETECTION_AGENT_INSTR,
+    description=(
+        "Handles all anomaly detection, pattern detection and baseline"
+        " detection queries"
+    ),
     before_agent_callback=_load_metadata,
     generate_content_config=agent_config,
+    instruction=prompt.ANOMALY_DETECTION_AGENT_INSTR,
     tools=[
-        AgentTool(agent=model_training_agent),
-        AgentTool(agent=data_collection_agent),
         memorize,
-        detect_anomalies,
-        check_if_model_exists,
-        get_model_info,
-        fetch_all_model_info,
-        detect_anomalies,
-
+        AgentTool(agent=nl2sql_agent),
     ],
 )

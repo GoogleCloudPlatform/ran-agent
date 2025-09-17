@@ -19,9 +19,8 @@ from google.adk.agents import Agent
 from google.adk.tools import agent_tool
 
 from . import prompt
-from .sub_agents.anomaly_detection_agent.agent import anomaly_detection_agent
 from .sub_agents.insights_agent.agent import insights_agent
-from .sub_agents.self_anomaly_detection_agent.agent import self_anomaly_detection_agent
+from .sub_agents.anomaly_detection_agent.agent import anomaly_detection_agent
 from .sub_agents.usecase_agent.agent import usecase_agent
 from .tools.memory import _load_metadata
 from .tools.memory import _load_starting_state
@@ -34,10 +33,9 @@ root_agent = Agent(
     description="handle all top top level user queries",
     instruction=prompt.ROOT_AGENT_INSTR,
     sub_agents=[
-        anomaly_detection_agent,
         insights_agent,
         usecase_agent,
-        self_anomaly_detection_agent,
+        anomaly_detection_agent,
     ],
     before_agent_callback=[_load_starting_state, _load_metadata],
 )
