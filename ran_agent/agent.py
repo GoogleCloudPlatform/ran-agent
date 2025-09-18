@@ -13,7 +13,14 @@
 # limitations under the License.
 
 
-"""Module for the root agent."""
+"""This module defines and configures the root agent for the RAN AI assistant.
+
+The root agent is the entry point for all user interactions, orchestrating
+the various sub-agents to handle different types of queries related to RAN data
+insights, anomaly detection, and use case analysis. It loads necessary metadata
+and initial states before delegating tasks to specialized sub-agents.
+
+"""
 
 from google.adk.agents import Agent
 from google.adk.tools import agent_tool
@@ -30,7 +37,12 @@ AgentTool = agent_tool.AgentTool
 root_agent = Agent(
     model=get_model_id(),
     name="root_agent",
-    description="handle all top top level user queries",
+    description=(
+        "The root agent for the RAN AI assistant. It is responsible for"
+        " receiving all top-level user queries, classifying their intent, and"
+        " delegating them to the appropriate sub-agents for further processing."
+        " This agent acts as the primary orchestrator of the RAN AI system."
+    ),
     instruction=prompt.ROOT_AGENT_INSTR,
     sub_agents=[
         insights_agent,

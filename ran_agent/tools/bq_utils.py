@@ -13,18 +13,24 @@
 # limitations under the License.
 
 
-"""Utilities for interacting with BigQuery."""
+"""This module provides utility functions for interacting with Google BigQuery.
 
-import datetime
+It includes the `BigQueryTool` class, which encapsulates methods for common
+BigQuery operations such as running queries, listing datasets and tables,
+retrieving table schemas, and adding rows to tables. Helper functions are also
+provided for direct access to schema and query functionalities.
+"""
+
+
+from collections.abc import Mapping, Sequence
 import json
-
+from typing import Any
+from absl import logging
 from google.adk import tools
+from google.api_core import retry
 from google.cloud import bigquery
-import requests
-
-
-datetime = datetime.datetime
-ToolContext = tools.ToolContext
+from google.cloud import exceptions
+from google.cloud.bigquery import table
 
 
 class BigQueryTool:
@@ -34,7 +40,7 @@ class BigQueryTool:
   retrieving table schemas, and finding anomalies.
   """
 
-  def __init__(self, project_id, timeout=10):
+  def __init__(self, project_id: str, timeout: int = 10):
     """Initializes the BigQueryTool with a project ID and timeout.
 
     Args:
@@ -45,41 +51,39 @@ class BigQueryTool:
     self.client = bigquery.Client(project=project_id)
     self.timeout = timeout
 
-
-  def create_table(self, dataset_id: str, table_id: str, schema: list[str]):
-    """Creates a BigQuery table with the given schema.
-    """
+  def create_table(
+      self, dataset_id: str, table_id: str, schema: list[str]
+  ) -> bigquery.Table:
+    """Creates a BigQuery table with the given schema."""
     table_ref = self.client.dataset(dataset_id, project=self.project_id).table(
         table_id
     )
-    table = bigquery.Table(table_ref, schema=schema)
-    table = self.client.create_table(table)
-    print(f"Created table: {table.reference}")
-    return table
+    table_obj = self.client.create_table(
+        bigquery.Table(table_ref, schema=schema)
+    )
+    logging.info("Created table: %s", table_obj.reference)
+    return table_obj
 
   def add_new_rows_to_table(
-      self, dataset_id: str, table_id: str, rows
-  ):
+      self, dataset_id: str, table_id: str, rows: Sequence[Mapping[str, Any]]
+  ) -> None:
     """Adds new rows to a BigQuery table."""
     table_ref = self.client.dataset(dataset_id, project=self.project_id).table(
         table_id
     )
-    errors = self.client.insert_rows(table_ref, rows)
+    errors = self.client.insert_rows(
+        table_ref, rows, retry=retry.Retry(deadline=self.timeout)
+    )
     if errors:
-      print(f"Errors inserting rows: {errors}")
+      logging.error("Errors inserting rows: %s", errors)
     else:
-      print(f"Successfully inserted {len(rows)} rows.")
+      logging.info("Successfully inserted %d rows.", len(rows))
 
+  def run_query(self, query: str) -> table.RowIterator:
+    """Runs a BigQuery query and returns the results."""
+    return self.client.query(query).result()
 
-  def run_query(self, query: str):
-    """Runs a BigQuery query and returns the results.
-    """
-    job = self.client.query(query)
-    result = job.result()
-    return result
-
-
-  def query_data(self, query: str, max_results: int = 10):
+  def query_data(self, query: str, max_results: int = 10) -> str:
     """Executes a BigQuery SQL query and returns the results.
 
     Args:
@@ -90,59 +94,40 @@ class BigQueryTool:
         A JSON string representing the query results, or an error message if an
         issue occurs.
     """
-    #print(f"Executing BigQuery query: {query}")
     try:
       job_config = bigquery.QueryJobConfig()
-      job_config.maximum_bytes_billed = (
-          10**9
-      )  # Optional: Set a limit on the bytes billed
+      job_config.maximum_bytes_billed = 10**9
+      query_job = self.client.query(query, job_config=job_config)
+      results = query_job.result(max_results=max_results, timeout=self.timeout)
+      row_list = [dict(row.items()) for row in results]
 
-      transport = requests.adapters.HTTPAdapter(
-          max_retries=3
-      )  # Add max retries
-      self.client._http.mount("https://", transport)  # Mount the transport.
-      self.client._http.timeout = self.timeout  # Set the timeout.
-
-      query_job = self.client.query(
-          query, job_config=job_config
-      )  # Make an API request.
-
-      results = query_job.result(
-          max_results=max_results
-      )  # Waits for the query to finish.
-
-      row_list = []
-      for row in results:
-        row_dict = dict(row.items())
-        row_list.append(row_dict)
-
-      # print(f"Query results: {row_list}")
-      return json.dumps(
-          row_list, indent=2, default=str
-      )  # Use default=str to handle non-serializable types like datetime
-
-    except Exception as e:
+      return json.dumps(row_list, indent=2, default=str)
+    except exceptions.GoogleCloudError as e:
+      return json.dumps({"error": e.message})
+    except ValueError as e:
       return json.dumps({"error": str(e)})
 
-  def list_datasets(self):
+  def list_datasets(self) -> Sequence[str] | str:
     """Lists all datasets in the project.
 
     Returns:
         A list of dataset IDs, or an error message if an issue occurs.
     """
-    print(f"Listing datasets in project: {self.project_id}")
+    logging.info("Listing datasets in project: %s", self.project_id)
     try:
-      datasets = list(self.client.list_datasets(project=self.project_id))
-      if not datasets:
-        print("No datasets found.")
-        return []
+      datasets = self.client.list_datasets(project=self.project_id)
       dataset_ids = [dataset.dataset_id for dataset in datasets]
-      print(f"Datasets found: {dataset_ids}")
+      if not dataset_ids:
+        logging.info("No datasets found.")
+        return []
+      logging.info("Datasets found: %s", dataset_ids)
       return dataset_ids
-    except Exception as e:
+    except exceptions.GoogleCloudError as e:
+      return json.dumps({"error": e.message})
+    except ValueError as e:
       return json.dumps({"error": str(e)})
 
-  def get_table_description(self, dataset_id: str, table_id: str):
+  def get_table_description(self, dataset_id: str, table_id: str) -> str:
     """Retrieves the description of a BigQuery table.
 
     Args:
@@ -153,24 +138,27 @@ class BigQueryTool:
         A JSON string representing the table description, or an error message if
         an issue occurs.
     """
-    print(
-        "Getting description for table:"
-        f" {self.project_id}.{dataset_id}.{table_id}"
+    logging.info(
+        "Getting description for table: %s.%s.%s",
+        self.project_id,
+        dataset_id,
+        table_id,
     )
     try:
       table_ref = self.client.dataset(
           dataset_id, project=self.project_id
       ).table(table_id)
-      table = self.client.get_table(table_ref)
-      description = table.description
-      print(f"Description: {description}")
+      table_obj = self.client.get_table(table_ref)
+      description = table_obj.description
+      logging.info("Description: %s", description)
       return json.dumps({"description": description})
-    except Exception as e:
+    except exceptions.GoogleCloudError as e:
+      return json.dumps({"error": e.message})
+    except ValueError as e:
       return json.dumps({"error": str(e)})
 
-  # --- NEW METHODS FOR SCHEMA RETRIEVAL ---
 
-  def list_tables(self, dataset_id: str):
+  def list_tables(self, dataset_id: str) -> Sequence[str] | str:
     """Lists all tables in a specific BigQuery dataset.
 
     Args:
@@ -179,19 +167,23 @@ class BigQueryTool:
     Returns:
         A list of table IDs, or an error message if an issue occurs.
     """
-    print(f"Listing tables in dataset: {self.project_id}.{dataset_id}")
+    logging.info(
+        "Listing tables in dataset: %s.%s", self.project_id, dataset_id
+    )
     try:
-      tables = list(self.client.list_tables(dataset_id))
-      if not tables:
-        print(f"No tables found in dataset {dataset_id}.")
-        return []
+      tables = self.client.list_tables(dataset_id)
       table_ids = [table.table_id for table in tables]
-      print(f"Tables found in {dataset_id}: {table_ids}")
+      if not table_ids:
+        logging.info("No tables found in dataset %s.", dataset_id)
+        return []
+      logging.info("Tables found in %s: %s", dataset_id, table_ids)
       return table_ids
-    except Exception as e:
+    except exceptions.GoogleCloudError as e:
+      return json.dumps({"error": e.message})
+    except ValueError as e:
       return json.dumps({"error": str(e)})
 
-  def _format_schema_field(self, field):
+  def _format_schema_field(self, field: bigquery.SchemaField) -> dict[str, Any]:
     """Recursively formats a SchemaField object into a dictionary.
 
     Args:
@@ -202,17 +194,18 @@ class BigQueryTool:
     """
     field_dict = {
         "name": field.name,
-        "type": field.field_type,  # 'type' is a reserved keyword
+        "type": field.field_type, 
         "mode": field.mode,
         "description": field.description,
+        "fields": [],
     }
-    if field.fields:  # If it's a RECORD type, recursively format nested fields
+    if field.fields:
       field_dict["fields"] = [
           self._format_schema_field(f) for f in field.fields
       ]
     return field_dict
 
-  def get_table_schema(self, dataset_id: str, table_id: str):
+  def get_table_schema(self, dataset_id: str, table_id: str) -> str:
     """Retrieves the schema of a specific BigQuery table.
 
     Args:
@@ -223,43 +216,48 @@ class BigQueryTool:
         A JSON string representing the table schema, or an error message if an
         issue occurs.
     """
-    print(
-        f"Getting schema for table: {self.project_id}.{dataset_id}.{table_id}"
+    logging.info(
+        "Getting schema for table: %s.%s.%s",
+        self.project_id,
+        dataset_id,
+        table_id,
     )
     try:
       table_ref = self.client.dataset(
           dataset_id, project=self.project_id
       ).table(table_id)
-      table = self.client.get_table(table_ref)
+      table_obj = self.client.get_table(table_ref)
 
-      # Convert schema fields to a serializable format
-      schema_list = [self._format_schema_field(field) for field in table.schema]
+      schema_list = [
+          self._format_schema_field(field) for field in table_obj.schema
+      ]
 
-      #print(f"Schema for {table_id}: {json.dumps(schema_list, indent=2)}")
       return json.dumps(schema_list, indent=2)
-    except Exception as e:
+    except exceptions.GoogleCloudError as e:
+      return json.dumps({"error": e.message})
+    except ValueError as e:
       return json.dumps({"error": str(e)})
 
-  def get_all_table_schemas_in_dataset(self, dataset_id: str):
+  def get_all_table_schemas_in_dataset(self, dataset_id: str) -> str:
     """Retrieves the schema for all tables within a specified BigQuery dataset.
 
     Args:
         dataset_id: The ID of the dataset.
 
-    Returns a dictionary where keys are table IDs and values are their schemas.
     Returns:
         A JSON string representing the schemas of all tables in the dataset, or
-        an error message if an issue occurs.
+        an error message if an issue occurs. The returned JSON is a dictionary
+        where keys are table IDs and values are their schemas.
     """
-    print(
-        f"Getting all table schemas in dataset: {self.project_id}.{dataset_id}"
+    logging.info(
+        "Getting all table schemas in dataset: %s.%s",
+        self.project_id,
+        dataset_id,
     )
     all_schemas = {}
     table_ids = self.list_tables(dataset_id)
 
-    if (
-        isinstance(table_ids, str) and "error" in table_ids
-    ):  # Handle error from list_tables
+    if isinstance(table_ids, str) and "error" in table_ids:
       return table_ids
 
     for table_id in table_ids:
@@ -271,12 +269,14 @@ class BigQueryTool:
         all_schemas[table_id] = {
             "error": "Failed to parse schema JSON for " + table_id
         }
-      except Exception as e:
+      except exceptions.GoogleCloudError as e:
+        all_schemas[table_id] = {"error": e.message}
+      except ValueError as e:
         all_schemas[table_id] = {"error": str(e)}
 
     return json.dumps(all_schemas, indent=2)
 
-  def get_all_table_schemas_in_project(self):
+  def get_all_table_schemas_in_project(self) -> str:
     """Retrieves the schema for all tables across all datasets in the project.
 
 
@@ -286,13 +286,11 @@ class BigQueryTool:
         A JSON string representing the schemas of all tables in the project, or
         an error message if an issue occurs.
     """
-    print(f"Getting all table schemas in project: {self.project_id}")
+    logging.info("Getting all table schemas in project: %s", self.project_id)
     full_project_schemas = {}
     dataset_ids = self.list_datasets()
 
-    if (
-        isinstance(dataset_ids, str) and "error" in dataset_ids
-    ):  # Handle error from list_datasets
+    if isinstance(dataset_ids, str) and "error" in dataset_ids:
       return dataset_ids
 
     for dataset_id in dataset_ids:
@@ -304,65 +302,70 @@ class BigQueryTool:
         full_project_schemas[dataset_id] = {
             "error": "Failed to parse dataset schemas JSON for " + dataset_id
         }
-      except Exception as e:
+      except exceptions.GoogleCloudError as e:
+        full_project_schemas[dataset_id] = {"error": e.message}
+      except ValueError as e:
         full_project_schemas[dataset_id] = {"error": str(e)}
 
     return json.dumps(full_project_schemas, indent=2)
 
 
-# --- Helper function for direct access, consistent with your existing pattern ---
-def bigquery_get_all_table_schemas_in_project(project_id: str):
+def bigquery_get_all_table_schemas_in_project(project_id: str) -> str:
   """Grabs the schema of all tables across all datasets in the specified BigQuery project.
 
   Args:
-      project_id (str): The ID of the GCP project.
+      project_id: The ID of the GCP project.
 
   Returns:
-      str: A JSON string representing the schemas of all tables,
-           or an error message if an issue occurs.
+      A JSON string representing the schemas of all tables,
+      or an error message if an issue occurs.
   """
   return BigQueryTool(project_id).get_all_table_schemas_in_project()
 
 
-def bigquery_get_all_table_schemas_in_dataset(project_id: str, dataset_id: str):
+def bigquery_get_all_table_schemas_in_dataset(
+    project_id: str, dataset_id: str
+) -> str:
   """Grabs the schema of all tables within a specified BigQuery dataset.
 
   Args:
-      project_id (str): The ID of the GCP project.
-      dataset_id (str): The ID of the BigQuery dataset.
+      project_id: The ID of the GCP project.
+      dataset_id: The ID of the BigQuery dataset.
 
   Returns:
-      str: A JSON string representing the schemas of all tables in the dataset,
-           or an error message if an issue occurs.
+      A JSON string representing the schemas of all tables in the dataset,
+      or an error message if an issue occurs.
   """
   return BigQueryTool(project_id).get_all_table_schemas_in_dataset(dataset_id)
 
 
-def bigquery_get_table_schema(project_id: str, dataset_id: str, table_id: str):
+def bigquery_get_table_schema(
+    project_id: str, dataset_id: str, table_id: str
+) -> str:
   """Retrieves the schema of a specific BigQuery table.
 
   Args:
-      project_id (str): The ID of the GCP project.
-      dataset_id (str): The ID of the BigQuery dataset.
-      table_id (str): The ID of the BigQuery table.
+      project_id: The ID of the GCP project.
+      dataset_id: The ID of the BigQuery dataset.
+      table_id: The ID of the BigQuery table.
 
   Returns:
-      str: A JSON string representing the table schema,
-           or an error message if an issue occurs.
+      A JSON string representing the table schema,
+      or an error message if an issue occurs.
   """
   return BigQueryTool(project_id).get_table_schema(dataset_id, table_id)
 
 
-def bigquery_query_data(project_id: str, query: str):
+def bigquery_query_data(project_id: str, query: str) -> str:
   """Executes a BigQuery SQL query.
 
   Args:
-      query (str): The SQL query to execute.
-      max_results (int): The maximum number of rows to return.
+      project_id: The ID of the GCP project.
+      query: The SQL query to execute.
 
   Returns:
-      str: A JSON string representing the query results,
-           or an error message if an issue occurs.
+      A JSON string representing the query results,
+      or an error message if an issue occurs.
   """
   return BigQueryTool(project_id).query_data(query, None)
 
@@ -371,11 +374,11 @@ def query_counters(
     project_id: str,
     dataset_id: str,
     table_id: str,
-    counters: list[str],
+    counters: Sequence[str],
     start_date: str,
     end_date: str,
-    tool_context: ToolContext,
-):
+    tool_context: tools.ToolContext,
+) -> Mapping[str, Any]:
   """Queries the KPI data from BigQuery.
 
   Args:
@@ -388,28 +391,28 @@ def query_counters(
       tool_context: The tool context.
 
   Returns:
-      A JSON string representing the query results.
+      A dictionary representing the query results.
   """
   counters_clause = ", ".join(counters)
   query = (
       f"SELECT {counters_clause} FROM {project_id}.{dataset_id}.{table_id} "
       f"WHERE datetime_i BETWEEN '{start_date}' AND '{end_date}'"
   )
-  print(f"Querying counters: {query}")
+  logging.info("Querying counters: %s", query)
   data = json.loads(bigquery_query_data(project_id, query))
   tool_context.state["bq_data"] = data
   return data
 
 
-def query_KPIs(
+def query_kpis(
     project_id: str,
     dataset_id: str,
     table_id: str,
     kpi_clause: str,
     start_date: str,
     end_date: str,
-    tool_context: ToolContext,
-):
+    tool_context: tools.ToolContext,
+) -> dict[str, Any]:
   """Queries the KPI data from BigQuery.
 
   Args:
@@ -428,8 +431,7 @@ def query_KPIs(
       f"SELECT {kpi_clause} FROM {project_id}.{dataset_id}.{table_id} "
       f"WHERE datetime_i BETWEEN '{start_date}' AND '{end_date}'"
   )
-  print(f"Querying counters: {query}")
+  logging.info("Querying counters: %s", query)
   data = json.loads(bigquery_query_data(project_id, query))
   tool_context.state["bq_data"] = data
   return data
-

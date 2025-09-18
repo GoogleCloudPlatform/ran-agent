@@ -12,7 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Agent definition for self anomaly detection."""
+
+"""This module defines the `anomaly_detection_agent`.
+
+This agent is responsible for performing anomaly detection, pattern analysis,
+and baseline detection within RAN data. It uses the `nl2sql_agent` to convert
+natural language requests into BigQuery SQL queries to fetch the required data.
+"""
+
 
 from google.adk.agents import Agent
 from google.adk.tools import agent_tool
@@ -28,7 +35,11 @@ AgentTool = agent_tool.AgentTool
 nl2sql_agent = Agent(
     model=get_model_id(),
     name="nl2sql_agent",
-    description="An nl2sql agent",
+    description=(
+        "This agent is responsible for converting natural language queries into"
+        " SQL queries for analyzing RAN data within BigQuery. It's used by the"
+        " self_anomaly_detection_agent to fetch data for anomaly analysis."
+    ),
     instruction=prompt.NL2SQL_AGENT_INSTR,
     generate_content_config=agent_config,
     tools=[
@@ -40,8 +51,9 @@ anomaly_detection_agent = Agent(
     model=get_model_id(),
     name="anomaly_detection_agent",
     description=(
-        "Handles all anomaly detection, pattern detection and baseline"
-        " detection queries"
+        "This agent is designed to perform various types of anomaly detection,"
+        " pattern recognition, and baseline analysis on RAN data using GEMINI. It uses the"
+        " nl2sql_agent to query the necessary data from BigQuery."
     ),
     before_agent_callback=_load_metadata,
     generate_content_config=agent_config,

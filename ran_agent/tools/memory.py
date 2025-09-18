@@ -12,29 +12,44 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The 'memorize' tool for several agents to affect session states."""
+"""This module provides tools for managing session memory within the RAN AI agents.
 
-from datetime import datetime
-import json
+The core functionality includes `memorize`, `memorize_list`, and `memorize_json`
+for storing various types of information in the agent's session state. It also
+includes `forget` for removing stored information.
+
+Additionally, this module handles loading initial states and metadata, such as
+BigQuery schema, into the session state upon agent initialization.
+"""
+
+
+import datetime
 import json
 import os
-from typing import Any, Dict
+from typing import Any
+from absl import logging
 
-from google.adk.agents.callback_context import CallbackContext
-from google.adk.sessions.state import State
-from google.adk.tools import ToolContext
+from google.adk import tools
+from google.adk.agents import callback_context
+from google.adk.sessions import state
 from google.genai import types
 from ran_agent.shared_libraries import constants
-from ran_agent.tools.bq_utils import bigquery_get_all_table_schemas_in_dataset
 from ran_agent.tools.bq_utils import bigquery_get_table_schema
 from ran_agent.tools.bq_utils import bigquery_query_data
+
+
+ToolContext = tools.ToolContext
+State = state.State
+CallbackContext = callback_context.CallbackContext
 
 VARIABLES_PATH = os.path.join(
     os.path.dirname(__file__), '../profiles/variables.json'
 )
 
 
-def memorize_list(key: str, value: str, tool_context: ToolContext):
+def memorize_list(
+    key: str, value: str, tool_context: ToolContext
+) -> dict[str, str]:
   """Memorize pieces of information.
 
   Args:
@@ -50,11 +65,13 @@ def memorize_list(key: str, value: str, tool_context: ToolContext):
     mem_dict[key] = []
   if value not in mem_dict[key]:
     mem_dict[key].append(value)
-  print(f'Stored num of items under "{key}": "{len(value)}"')
+  logging.info('Stored num of items under "%s": "%s"', key, len(value))
   return {'status': f'Stored "{key}": "{value}"'}
 
 
-def memorize_json(key: str, value: dict, tool_context: ToolContext):
+def memorize_json(
+    key: str, value: dict[str, Any], tool_context: ToolContext
+) -> dict[str, str]:
   """Memorize key-value pairs from a JSON object under a top-level key.
 
   Args:
@@ -75,9 +92,10 @@ def memorize_json(key: str, value: dict, tool_context: ToolContext):
     if mem_dict[key].get(k) != v:
       mem_dict[key][k] = v
       updates.append(k)
-  print(
-      f'Stored no of keys under "{key}":'
-      f' {len(updates) if updates else "no changes"}'
+  logging.info(
+      'Stored no of keys under "%s": %s',
+      key,
+      len(updates) if updates else 'no changes',
   )
   return {
       'status': (
@@ -87,7 +105,7 @@ def memorize_json(key: str, value: dict, tool_context: ToolContext):
   }
 
 
-def memorize(key: str, value: str, tool_context: ToolContext):
+def memorize(key: str, value: str, tool_context: ToolContext) -> dict[str, str]:
   """Memorize pieces of information, one key-value pair at a time.
 
   Args:
@@ -100,11 +118,11 @@ def memorize(key: str, value: str, tool_context: ToolContext):
   """
   mem_dict = tool_context.state
   mem_dict[key] = value
-  print(f'Stored "{key}": "{value}"')
+  logging.info('Stored "%s": "%s"', key, value)
   return {'status': f'Stored "{key}": "{value}"'}
 
 
-def forget(key: str, value: str, tool_context: ToolContext):
+def forget(key: str, value: str, tool_context: ToolContext) -> dict[str, str]:
   """Forget pieces of information.
 
   Args:
@@ -122,7 +140,7 @@ def forget(key: str, value: str, tool_context: ToolContext):
   return {'status': f'Removed "{key}": "{value}"'}
 
 
-def _set_initial_states(source: Dict[str, Any], target: State):
+def _set_initial_states(source: dict[str, Any], target: State) -> None:
   """Setting the initial session state given a JSON object of states.
 
   Args:
@@ -130,7 +148,7 @@ def _set_initial_states(source: Dict[str, Any], target: State):
       target: The session state object to insert into.
   """
   if constants.SYSTEM_TIME not in target:
-    target[constants.SYSTEM_TIME] = str(datetime.now())
+    target[constants.SYSTEM_TIME] = str(datetime.datetime.now())
 
   if constants.BQ_INITIALIZED not in target:
     target[constants.BQ_INITIALIZED] = True
@@ -143,32 +161,69 @@ def _set_initial_states(source: Dict[str, Any], target: State):
     target[constants.USE_CASE] = None
 
 
-def _load_starting_state(callback_context: CallbackContext):
-  """Load starting state from memory."""
-  if constants.BQ_INITIALIZED in callback_context.state:
+def _load_starting_state(current_callback_context: CallbackContext) -> None:
+  """Load starting state from memory.
+
+  Args:
+    current_callback_context: The callback context.
+  """
+  if constants.BQ_INITIALIZED in current_callback_context.state:
     return
-  data = {}
   with open(VARIABLES_PATH, 'r') as file:
     data = json.load(file)
-  _set_initial_states(data['state'], callback_context.state)
+  _set_initial_states(data['state'], current_callback_context.state)
 
 
-def _load_metadata(callback_context: CallbackContext):
-  """Load metadata from memory."""
-  _load_bigquery_schema(callback_context)
+def load_starting_state(current_callback_context: CallbackContext) -> None:
+  """Load starting state from memory.
+
+  This function is used to load the starting state from memory. It is
+  different from _load_starting_state in that it is not a private method.
+  This allows it to be called from the root agent.
+
+  Args:
+    current_callback_context: The callback context.
+  """
+  _load_starting_state(current_callback_context)
 
 
-def _load_bigquery_schema(callback_context: CallbackContext):
-  """Load starting state from memory."""
-  if constants.BQ_SCHEMA in callback_context.state:
+def _load_metadata(current_callback_context: CallbackContext) -> None:
+  """Load metadata from memory.
+
+  Args:
+    current_callback_context: The callback context.
+  """
+  _load_bigquery_schema(current_callback_context)
+
+
+def load_metadata(current_callback_context: CallbackContext) -> None:
+  """Load metadata from memory.
+
+  This function is used to load the metadata from memory. It is
+  different from _load_metadata in that it is not a private method.
+  This allows it to be called from the root agent.
+
+  Args:
+    current_callback_context: The callback context.
+  """
+  _load_metadata(current_callback_context)
+
+
+def _load_bigquery_schema(current_callback_context: CallbackContext):
+  """Load starting state from memory.
+
+  Args:
+    current_callback_context: The callback context.
+  """
+  if constants.BQ_SCHEMA in current_callback_context.state:
     return
-  project_id = callback_context.state['GCP_PROJECT_ID']
-  dataset_id = callback_context.state['BQ_DATASET_ID']
-  table_id = callback_context.state['BQ_RAN_TABLE_ID']
+  project_id = current_callback_context.state['GCP_PROJECT_ID']
+  dataset_id = current_callback_context.state['BQ_DATASET_ID']
+  table_id = current_callback_context.state['BQ_RAN_TABLE_ID']
   schema = json.loads(
       bigquery_get_table_schema(project_id, dataset_id, table_id)
   )
-  table_id = callback_context.state['BQ_COUNTER_DESCRIPTIONS_TABLE_ID']
+  table_id = current_callback_context.state['BQ_COUNTER_DESCRIPTIONS_TABLE_ID']
   query = f'SELECT * FROM {dataset_id}.{table_id}'
   data = json.loads(bigquery_query_data(project_id, query))
   descriptions = {
@@ -179,17 +234,30 @@ def _load_bigquery_schema(callback_context: CallbackContext):
   memorize_list(constants.BQ_SCHEMA, schema, callback_context)
 
 
-def get_kpis(callback_context: CallbackContext):
+def load_bigquery_schema(current_callback_context: CallbackContext):
+  """Load bigquery schema from memory.
+
+  This function is used to load the bigquery schema from memory. It is
+  different from _load_bigquery_schema in that it is not a private method.
+  This allows it to be called from the root agent.
+
+  Args:
+    current_callback_context: The callback context.
+  """
+  _load_bigquery_schema(current_callback_context)
+
+
+def get_kpis(current_callback_context: CallbackContext) -> types.Content | None:
   """Returns a dictionary of KPIs for a given use case.
 
   Args:
-    callback_context: The callback context.
+    current_callback_context: The callback context.
 
   Returns:
     A dictionary of KPIs.
   """
   kpi_dict = {}
-  current_state = callback_context.state.to_dict()
+  current_state = current_callback_context.state.to_dict()
   if current_state.get('use_case', None) == 'congestion':
     kpi_dict['Eucell UL Throughput [kbps]'] = (
         'pmuethpvolul / (pmUeThpTimeUl/1000)'
@@ -200,7 +268,7 @@ def get_kpis(callback_context: CallbackContext):
     kpi_dict['Eucell Throughput [kbps]'] = (
         'pmuethpvolul / (pmUeThpTimeUl/1000 + pmUeThpTimeDl/1000)'
     )
-    memorize_json(constants.KPI_DICT, kpi_dict, callback_context)
+    memorize_json(constants.KPI_DICT, kpi_dict, current_callback_context)
     return types.Content(
         parts=[
             types.Part(
@@ -215,7 +283,7 @@ def get_kpis(callback_context: CallbackContext):
     return None
 
 
-def get_model_id():
+def get_model_id() -> str:
   with open(VARIABLES_PATH, 'r') as file:
     data = json.load(file)
   return data['model_id']

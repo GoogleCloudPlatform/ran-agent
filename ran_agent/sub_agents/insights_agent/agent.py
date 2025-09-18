@@ -12,7 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Agent for handling user queries related to data insights."""
+
+"""This module defines the `insights_agent` and its sub-agents.
+
+The `insights_agent` is responsible for extracting and presenting data insights
+from RAN datasets. It utilizes the `nl2sql_agent` to convert natural language
+queries into executable BigQuery SQL, which is then used to retrieve and
+analyze the data.
+"""
+
 
 from google.adk.agents import Agent
 from google.adk.tools import agent_tool
@@ -27,9 +35,13 @@ from . import prompt
 
 AgentTool = agent_tool.AgentTool
 nl2sql_agent = Agent(
-    model=get_model_id()  ,
+    model=get_model_id(),
     name="nl2sql_agent",
-    description="An nl2sql agent",
+    description=(
+        "This agent is responsible for converting natural language queries into"
+        " SQL queries suitable for BigQuery. It leverages the BigQuery schema"
+        " to generate accurate and efficient SQL."
+    ),
     instruction=prompt.NL2SQL_AGENT_INSTR,
     generate_content_config=agent_config,
     tools=[bigquery_get_table_schema],
@@ -38,7 +50,12 @@ nl2sql_agent = Agent(
 insights_agent = Agent(
     model=get_model_id(),
     name="insights_agent",
-    description="handles only user queries related to data insights",
+    description=(
+        "This agent specializes in handling user queries that require"
+        " extracting data insights from RAN data. It uses the nl2sql_agent to"
+        " convert natural language into SQL and then queries BigQuery to fetch"
+        " the data."
+    ),
     instruction=prompt.INIGHTS_AGENT_INSTR,
     before_agent_callback=_load_metadata,
     generate_content_config=agent_config,

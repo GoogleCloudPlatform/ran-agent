@@ -12,12 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Common data schema and types for ran_agent agents."""
+"""This module defines common data schemas and types used across the RAN AI agents.
 
-from typing import Optional, Union, Any
+It includes Pydantic models for representing anomalies, summaries, and
+configurations for creating BigQuery ML models. These types ensure consistent
+data structures and validation throughout the agent system.
+"""
+
+from typing import Any
 
 from google.genai import types
-import pydantic
 import pydantic
 import json
 

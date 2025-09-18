@@ -235,6 +235,12 @@ python3 deployment/deploy.py --delete --resource_id=RESOURCE_ID
 
 -----
 
+## Contributing 
+
+Contributions are welcome and highly appreciated! See our [Contribution](docs/CONTRIBUTING.md) Guide to get started.
+
+----
+
 ## Disclaimer
 
 This agent sample is provided for illustrative purposes only and is not intended for production use. It serves as a basic example and a foundational starting point for developing your own agents. The sample has not been rigorously tested, may contain bugs, and does not include features or optimizations typically required for a production environment (e.g., robust error handling, security measures, scalability, performance considerations, comprehensive logging, or advanced configuration options).
@@ -242,3 +248,11 @@ This agent sample is provided for illustrative purposes only and is not intended
 **Token Limitation and Feature Advisory:** This agent leverages the Gemini model for anomaly detection and, as such, is subject to the model's inherent **token limitations**, which may be encountered with large inputs (e.g., exceeding 1 million tokens). A more advanced and robust anomaly detection feature is planned for release soon.
 
 Users are solely responsible for any further development, testing, security hardening, and deployment of agents based on this sample. We recommend a thorough review, testing, and the implementation of appropriate safeguards before using any derived agent in a live or critical system.
+
+---- 
+
+## License
+
+This project, the **RAN Agent**, is licensed under the **Apache License, Version 2.0**. A copy of this license can be found in the accompanying [LICENSE.md](LICENSE.md) file.
+
+----
