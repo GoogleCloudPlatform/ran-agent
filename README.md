@@ -1,12 +1,16 @@
 ### RAN Agent: An Open-Source Multi-Agent System for Radio Access Networks
 
-The RAN Agent is a multi-agent system for advanced data analysis. This project demonstrates how to build and orchestrate specialized agents to handle different stages of a data pipeline, from data retrieval to advanced analytics and machine learning. The system is designed to interact with data sources like **BigQuery**, perform complex data manipulations, generate data visualizations, and execute machine learning tasks.
+The RAN Agent is a multi-agent system for advanced data analysis and anomaly detection in Radio Access Networks. This project demonstrates how to build and orchestrate specialized agents to handle different stages of a data pipeline, from data retrieval to advanced analytics and machine learning. The system is designed to interact with data sources like **BigQuery**, perform complex data manipulations, generate data visualizations, and execute machine learning tasks.
 
 -----
 
 ## Overview
 
-The RAN Agent's core purpose is to provide sophisticated data analysis capabilities through a conversational interface. By leveraging a multi-agent architecture, it can break down complex data analysis requests into smaller, manageable tasks that are handled by specialized agents.  This design allows for more efficient and robust handling of diverse data-related queries.
+The RAN Agent provides a sophisticated, conversational interface for **Radio Access Network (RAN)** data analysis and anomaly detection. Its core strength lies in its multi-agent architecture, which efficiently breaks down complex user requests into smaller, manageable tasks handled by specialized sub-agents.
+
+The agent is powered by **Gemini 2.5**, leveraging the model's deep, up-to-date world knowledge in networking alongside the user-configured telemetry database. This dual-source approach allows the agent to dynamically provide powerful and specific network insights, such as accurate KPI generation and anomaly detection, tailored to the state of that network.
+
+The RAN Agent's core purpose is to elevate data analysis from simple querying to sophisticated, domain-aware troubleshooting through a natural, conversational flow.
 
 -----
 
@@ -19,8 +23,8 @@ The key features of the RAN Agent include:
 | **Interaction Type:** | Conversational |
 | **Complexity:** | Advanced |
 | **Agent Type:** | Multi-Agent |
-| **Components:** | Tools, AgentTools, Session Memory, RAG |
-| **Vertical:** | All (Applicable across industries needing advanced data analysis) |
+| **Components:** | Tools, AgentTools, Session Memory, Gemini |
+| **Vertical:** | Networking |
 
 -----
 
